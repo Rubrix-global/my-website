@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, type MouseEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { Languages, Menu, Moon, Sun, X } from "lucide-react";
@@ -14,6 +14,25 @@ const navLinks = [
   { key: "learn", href: "/learn" },
   { key: "contact", href: "/#contact" },
 ];
+
+const scrollToHash = (hash: string) => {
+  const id = decodeURIComponent(hash.replace("#", ""));
+  const element = document.getElementById(id);
+
+  if (!element) {
+    return;
+  }
+
+  const navBar = document.querySelector("nav > div");
+  const navOffset = (navBar?.getBoundingClientRect().height ?? 72) + 24;
+  const top = element.getBoundingClientRect().top + window.scrollY - navOffset;
+  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  window.scrollTo({
+    top: Math.max(top, 0),
+    behavior: prefersReducedMotion ? "auto" : "smooth",
+  });
+};
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
@@ -50,14 +69,33 @@ export default function Navbar() {
 
   useEffect(() => {
     if (location.hash) {
-      const element = document.getElementById(location.hash.substring(1));
-      if (element) {
-        element.scrollIntoView({ behavior: "smooth" });
-      }
-    } else {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      const timeoutId = window.setTimeout(() => scrollToHash(location.hash), 120);
+      return () => window.clearTimeout(timeoutId);
     }
-  }, [location]);
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [location.pathname, location.hash]);
+
+  const handleNavClick = (href: string) => (event: MouseEvent<HTMLAnchorElement>) => {
+    setIsOpen(false);
+
+    if (!href.includes("#")) {
+      return;
+    }
+
+    const [path, hash] = href.split("#");
+    const targetPath = path || "/";
+    const targetHash = `#${hash}`;
+
+    if (location.pathname === targetPath && location.hash === targetHash) {
+      event.preventDefault();
+      window.setTimeout(() => scrollToHash(targetHash), 220);
+    }
+  };
+
+  const closeMobileMenu = () => {
+    setIsOpen(false);
+  };
 
   return (
     <nav 
@@ -67,7 +105,7 @@ export default function Navbar() {
       )}
     >
       <div className="max-w-7xl mx-auto flex items-center justify-between">
-        <Link to="/" onClick={() => setIsOpen(false)}>
+        <Link to="/" onClick={closeMobileMenu}>
           <Logo />
         </Link>
 
@@ -77,6 +115,7 @@ export default function Navbar() {
             <Link
               key={link.key}
               to={link.href}
+              onClick={handleNavClick(link.href)}
               className="text-[13px] font-medium uppercase tracking-[0.05em] text-slate-600 hover:text-rubrix-blue transition-colors dark:text-slate-300 dark:hover:text-rubrix-cyan"
             >
               {t(`nav.${link.key}`)}
@@ -101,6 +140,7 @@ export default function Navbar() {
           </button>
           <Link 
             to="/#contact"
+            onClick={handleNavClick("/#contact")}
             className="px-6 py-2 bg-rubrix-blue text-white rounded font-bold text-[13px] uppercase tracking-wider hover-glow transition-all"
           >
             {t("nav.getStarted")}
@@ -132,7 +172,7 @@ export default function Navbar() {
                   key={link.key}
                   to={link.href}
                   className="text-lg font-medium text-slate-700 dark:text-slate-200"
-                  onClick={() => setIsOpen(false)}
+                  onClick={handleNavClick(link.href)}
                 >
                   {t(`nav.${link.key}`)}
                 </Link>
@@ -151,7 +191,7 @@ export default function Navbar() {
               <Link 
                 to="/#contact"
                 className="mt-2 w-full py-3 bg-rubrix-blue text-white rounded font-bold uppercase tracking-wider text-center"
-                onClick={() => setIsOpen(false)}
+                onClick={handleNavClick("/#contact")}
               >
                 {t("nav.getStarted")}
               </Link>
